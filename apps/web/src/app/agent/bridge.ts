@@ -1,6 +1,7 @@
 import {
   AGENT_BRIDGE_PATH,
   AGENT_MCP_PATH_PREFIX,
+  AGENT_PING_INTERVAL_MS,
   AGENT_PROTOCOL_VERSION,
   AGENT_TOKEN_RE,
   BRIDGE_METHODS,
@@ -12,6 +13,7 @@ import {
 import { APP_NAME } from "@glane/core-model";
 import { db, ensurePrefs } from "../db.js";
 import { agentHandlers } from "./handlers.js";
+import { LinkWatchdog } from "./link-watchdog.js";
 
 /**
  * Browser end of the Claude connector: a WebSocket to the MCP relay.
@@ -36,6 +38,11 @@ export function connectorUrl(token: string): string | null {
   return base ? `${base}${AGENT_MCP_PATH_PREFIX}/${token}` : null;
 }
 
+/** Two missed pings (plus margin): the link is dead. */
+const LINK_SILENT_MS = AGENT_PING_INTERVAL_MS * 2 + 5_000;
+/** One missed ping is enough to reconnect when the user comes back to the tab. */
+const LINK_DOUBTFUL_MS = AGENT_PING_INTERVAL_MS + 5_000;
+
 type Listener = (s: AgentBridgeState) => void;
 
 class AgentBridge {
@@ -45,6 +52,7 @@ class AgentBridge {
   #retry = 0;
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
   #token: string | null = null;
+  readonly #watchdog = new LinkWatchdog(LINK_SILENT_MS, () => this.#reconnect());
   /** Serialize writes: two tool calls never touch the DB at the same time. */
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -86,11 +94,23 @@ class AgentBridge {
   stop(state: AgentBridgeState = "off"): void {
     if (this.#retryTimer) clearTimeout(this.#retryTimer);
     this.#retryTimer = null;
+    this.#watchdog.stop();
     const ws = this.#ws;
     this.#ws = null;
     this.#token = null;
     ws?.close(1000, "disabled");
     this.#set(state);
+  }
+
+  /** Drop the current socket (possibly dead without a close event) and open a new one now. */
+  #reconnect(): void {
+    if (!this.#token) return;
+    if (this.#retryTimer) clearTimeout(this.#retryTimer);
+    this.#retryTimer = null;
+    const old = this.#ws;
+    this.#ws = null;
+    old?.close(1000, "reconnect");
+    this.#connect();
   }
 
   #connect(): void {
@@ -102,7 +122,10 @@ class AgentBridge {
     this.#set("connecting");
     const ws = new WebSocket(url.href);
     this.#ws = ws;
+    this.#watchdog.touch();
     ws.onopen = () => {
+      if (this.#ws !== ws) return;
+      this.#watchdog.touch();
       this.#retry = 0;
       this.#set("online");
       this.#send({
@@ -113,6 +136,8 @@ class AgentBridge {
       });
     };
     ws.onmessage = (ev) => {
+      if (this.#ws !== ws) return;
+      this.#watchdog.touch();
       let msg: RelayToBridge;
       try {
         msg = JSON.parse(String(ev.data)) as RelayToBridge;
@@ -125,6 +150,7 @@ class AgentBridge {
     ws.onclose = (ev) => {
       if (this.#ws !== ws) return;
       this.#ws = null;
+      this.#watchdog.stop();
       if (ev.code === 4401) {
         this.stop("offline");
         return;
@@ -163,8 +189,21 @@ class AgentBridge {
     }
   }
 
+  /** Tab shown or hidden. */
   presence(): void {
+    if (
+      document.visibilityState === "visible" &&
+      (!this.#ws || this.#watchdog.silentForMs() > LINK_DOUBTFUL_MS)
+    ) {
+      this.#reconnect();
+      return;
+    }
     this.#send({ type: "presence", visible: document.visibilityState === "visible" });
+  }
+
+  /** Network is back: the previous socket did not survive the cut. */
+  networkRestored(): void {
+    this.#reconnect();
   }
 }
 
@@ -195,4 +234,5 @@ export async function rotateAgentToken(): Promise<string> {
 export function startAgentBridge(): void {
   void agentBridge.start();
   document.addEventListener("visibilitychange", () => agentBridge.presence());
+  window.addEventListener("online", () => agentBridge.networkRestored());
 }

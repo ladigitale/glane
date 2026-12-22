@@ -11,6 +11,8 @@ import type { FxPatch } from "./score.js";
 export const AGENT_BRIDGE_PATH = "/agent/bridge";
 export const AGENT_MCP_PATH_PREFIX = "/mcp";
 export const AGENT_PROTOCOL_VERSION = 1;
+/** The relay pings every tab at this pace; the tab reads a longer silence as a dead link. */
+export const AGENT_PING_INTERVAL_MS = 25_000;
 
 export type BridgeSynthSample = {
   id: string;
