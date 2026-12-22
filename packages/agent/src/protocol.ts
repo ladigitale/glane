@@ -24,6 +24,7 @@ export type BridgeSynthSample = {
 export type BridgeMethodMap = {
   status: { params: Record<string, never>; result: BridgeStatus };
   "projects.list": { params: Record<string, never>; result: { projects: BridgeProject[] } };
+  "projects.create": { params: { title?: string }; result: { project: BridgeProject } };
   "projects.select": { params: { projectId: string }; result: { project: BridgeProject } };
   "library.list": {
     params: LibraryQuery & { format?: "table" | "json" };
@@ -100,6 +101,7 @@ export type BridgeMethod = keyof BridgeMethodMap;
 export const BRIDGE_METHODS: readonly BridgeMethod[] = [
   "status",
   "projects.list",
+  "projects.create",
   "projects.select",
   "library.list",
   "library.update",

@@ -20,7 +20,7 @@ Do not use Glane as a sound marketplace or stock library: there is no public cat
 
 ## Typical MCP flow
 
-1. `glane_status` — app open, current project.
+1. `glane_status` — app open, current project; `glane_create_project` if there is none.
 2. `glane_guide` once — synth, library, FX bake and score syntax.
 3. Optional `glane_synth_generate` to create sounds.
 4. `glane_library` to list sounds; `glane_library_update` / `_delete` / `_duplicate` / `_crop`, `glane_bake_fx` to change them.

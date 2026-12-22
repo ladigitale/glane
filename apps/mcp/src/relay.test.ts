@@ -79,6 +79,7 @@ test("tools are listed and calls fail clearly without an open tab", async () => 
     const names = tools.map((t) => t.name);
     assert.ok(names.includes("glane_write_arrangement"));
     assert.ok(names.includes("glane_library"));
+    assert.ok(names.includes("glane_create_project"));
     assert.ok(names.includes("glane_synth_generate"));
     assert.ok(names.includes("glane_library_update"));
     assert.ok(names.includes("glane_library_delete"));
