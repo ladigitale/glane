@@ -21,7 +21,7 @@ export const SERVER_INSTRUCTIONS = `Glane est un instrument de field recording :
 Ce connecteur pilote l'onglet Glane ouvert par l'utilisateur (les sons restent sur son appareil).
 
 Parcours typique :
-1. glane_status — app ouverte, projet courant.
+1. glane_status — app ouverte, projet courant ; s'il n'y en a aucun, glane_create_project.
 2. glane_guide une fois — synth, biblio, FX bake, syntaxe de partition.
 3. Optionnel : glane_synth_generate pour créer des sons (config → génération → save biblio en one-shot).
 4. glane_library pour lister les sons ; glane_library_update / delete / duplicate / crop pour les muter ; glane_bake_fx pour baker un insert sur un son.
@@ -124,6 +124,21 @@ export function createGlaneMcpServer(relay: Relay, token: string): McpServer {
     },
     async () => {
       const r = await bridge("projects.list", {});
+      return r.ok ? ok(r.value) : r.res;
+    },
+  );
+
+  register<{ title?: string }>(server,
+    "glane_create_project",
+    {
+      title: "Créer un projet",
+      description:
+        "Crée un projet vide (bibliothèque vide, 6 pistes, 120 BPM, 16 mesures) et en fait le projet courant. Les autres projets ne changent pas. Sans `title`, l'app le nomme « Projet N ». Si l'appel expire, vérifie glane_list_projects avant de recommencer : l'onglet a pu le créer à son réveil.",
+      inputSchema: { title: z.string().trim().min(1).max(120).optional() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async ({ title }) => {
+      const r = await bridge("projects.create", { title });
       return r.ok ? ok(r.value) : r.res;
     },
   );

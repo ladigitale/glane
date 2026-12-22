@@ -66,7 +66,7 @@ type Handlers = { [M in BridgeMethod]: (p: Params<M>) => Promise<Result<M>> };
 
 async function currentProject(): Promise<Project> {
   const p = await projectWorkspace.ensure();
-  if (!p) throw new Error("Aucun projet dans Glane : crée-en un depuis l'app.");
+  if (!p) throw new Error("Aucun projet dans Glane : crée-en un avec glane_create_project ou depuis l'app.");
   return p;
 }
 
@@ -345,6 +345,12 @@ export const agentHandlers: Handlers = {
     const currentId = await projectWorkspace.currentId();
     const all = await projectWorkspace.listActive();
     return { projects: await Promise.all(all.map((p) => describeProject(p, currentId))) };
+  },
+
+  async "projects.create"({ title }) {
+    const p = await projectWorkspace.create(title);
+    if (location.pathname.startsWith("/project")) await showProject(p.id);
+    return { project: await describeProject(p, p.id) };
   },
 
   async "projects.select"({ projectId }) {
