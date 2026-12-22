@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
+  AGENT_PING_INTERVAL_MS,
   AGENT_TOKEN_RE,
   type BridgeMethod,
   type BridgeMethodMap,
@@ -33,7 +34,7 @@ type Pending = {
 export class NoAppConnectedError extends Error {
   constructor() {
     super(
-      "Glane n'est ouvert sur aucun appareil avec ce connecteur. Ouvre l'app (onglet actif) et vérifie que le connecteur Claude est activé dans Compte.",
+      "Glane n'est ouvert sur aucun appareil avec ce connecteur. Ouvre l'app (onglet actif) et vérifie dans Compte › Connecteur que le connecteur Claude est en ligne et que son URL est bien celle enregistrée dans Claude.",
     );
   }
 }
@@ -58,7 +59,7 @@ export class Relay {
   constructor(opts: RelayOptions = {}) {
     this.#opts = {
       maxPeersPerToken: opts.maxPeersPerToken ?? 4,
-      pingIntervalMs: opts.pingIntervalMs ?? 25_000,
+      pingIntervalMs: opts.pingIntervalMs ?? AGENT_PING_INTERVAL_MS,
       allowedOrigins: opts.allowedOrigins ?? [],
       log: opts.log ?? (() => {}),
     };
